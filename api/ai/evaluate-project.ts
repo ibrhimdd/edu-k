@@ -116,7 +116,7 @@ export default async function handler(req: any, res: any) {
       }))
     };
 
-    const model = process.env.GEMINI_EVALUATION_MODEL || 'gemini-3.7-flash';
+    const model = process.env.GEMINI_EVALUATION_MODEL || 'gemini-3.8-flash';
     const ai = new GoogleGenAI({ apiKey });
     const prompt = `قيّم مشروع برمجة Python التالي تقييمًا تربويًا أوليًا وفق الروبرك المرفق. أخرج JSON صالحًا فقط دون Markdown.
 قواعد إلزامية:
@@ -170,8 +170,7 @@ ${code}
       model,
       contents: prompt,
       config: {
-        responseMimeType: 'application/json',
-        temperature: 0.1
+        responseMimeType: 'application/json'
       }
     });
 
