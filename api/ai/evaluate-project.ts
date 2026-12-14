@@ -21,7 +21,7 @@ function getAdminApp() {
 }
 
 function parseJsonResponse(raw: string) {
-  const cleaned = raw.trim().replace(/^\`\`\`(?:json)?\\s*/i, '').replace(/\\s*\`\`\`$/, '');
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   return JSON.parse(cleaned);
 }
 
