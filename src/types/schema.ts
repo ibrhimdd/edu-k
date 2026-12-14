@@ -204,6 +204,23 @@ export interface ProjectSubmission {
     authorName: string;
     createdAt: string;
   }[];
+  // AI-generated rubric suggestions remain provisional until a human reviewer approves them.
+  aiRubricScores?: Record<string, number>;
+  aiCriterionFeedback?: Record<string, {
+    reasoning: string;
+    evidence: string[];
+    improvement: string[];
+  }>;
+  aiTotalScore?: number;
+  aiFeedback?: string;
+  aiStrengths?: string[];
+  aiImprovementAreas?: string[];
+  aiConfidence?: 'low' | 'medium' | 'high';
+  aiEvaluationStatus?: 'pending_review' | 'approved' | 'rejected';
+  aiEvaluatedAt?: string;
+  aiEvaluationModel?: string;
+  aiEvaluationVersion?: string;
+  aiEvaluationLimitations?: string[];
 }
 
 export interface TeamDiscussionMessage {
