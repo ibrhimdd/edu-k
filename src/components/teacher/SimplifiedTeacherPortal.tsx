@@ -281,11 +281,12 @@ export const SimplifiedTeacherPortal: React.FC = () => {
     ? (aiEvaluationResults[studentSubmission.id] || studentSubmission)
     : undefined;
   const rubricPreviewScore = selectedSubmissionProject?.rubricCriteria?.length
+    && selectedSubmissionProject.rubricCriteria.every(criterion => Number(rubricScores[criterion.id]) >= 1)
     ? Math.round(selectedSubmissionProject.rubricCriteria.reduce(
         (sum, criterion) => sum + ((Number(rubricScores[criterion.id]) || 0) / 4) * criterion.weight,
         0
       ))
-    : 0;
+    : undefined;
 
   const handleAutoEvaluateSubmissions = async (targetSubmissions: ProjectSubmission[]) => {
     if (!canEditResearch || isAutoEvaluating || !targetSubmissions.length) return;
