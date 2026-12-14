@@ -981,10 +981,104 @@ export const SimplifiedTeacherPortal: React.FC = () => {
                 </h3>
                 {studentSubmission && (
                   <span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-[#006D77] text-white border border-[#E29578]/50">
-                    الدرجة الحالية: {studentSubmission.totalScore}/100
+                    {typeof studentSubmission.totalScore === 'number'
+                      ? `الدرجة البشرية المعتمدة: ${studentSubmission.totalScore}/100`
+                      : typeof (aiEvaluationResults[studentSubmission.id]?.aiTotalScore ?? studentSubmission.aiTotalScore) === 'number'
+                        ? `الدرجة الآلية الأولية: ${aiEvaluationResults[studentSubmission.id]?.aiTotalScore ?? studentSubmission.aiTotalScore}/100`
+                        : 'لم يُرصد أداء بعد'}
                   </span>
                 )}
               </div>
+
+              {canEditResearch && studentSubmissions.length > 0 && (
+                <div className="rounded-2xl border border-[#39878A] bg-[#0A4548] p-4 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-extrabold text-white">التقييم الآلي للمشروعات المسلّمة</h4>
+                      <p className="text-[11px] text-[#F3B49A] mt-1">
+                        سيتم تحليل الكود والتحليل والتصميم وتقرير الاختبار وفق روبرك المشروع، دون احتساب التسليم وحده كأداء.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleAutoEvaluateAll()}
+                      disabled={isAutoEvaluating || studentSubmissions.every(item => typeof item.aiTotalScore === 'number' || Boolean(item.evaluatorId))}
+                      className="shrink-0 px-4 py-2.5 rounded-xl bg-[#E29578] hover:bg-[#F3B49A] text-[#06383A] font-extrabold text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Sparkles className="w-4 h-4" />
+                        {isAutoEvaluating ? 'جارٍ التقييم الآلي...' : 'تقييم المشروعات غير المقيمة'}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-[11px] text-white">
+                    <span className="rounded-lg bg-[#06383A] border border-[#39878A] px-2.5 py-1">
+                      مشروعات مسلّمة: {studentSubmissions.length}
+                    </span>
+                    <span className="rounded-lg bg-[#06383A] border border-[#39878A] px-2.5 py-1">
+                      تقييم آلي أولي: {studentSubmissions.filter(item => typeof item.aiTotalScore === 'number' || typeof aiEvaluationResults[item.id]?.aiTotalScore === 'number').length}
+                    </span>
+                    <span className="rounded-lg bg-[#06383A] border border-[#39878A] px-2.5 py-1">
+                      تقييم بشري معتمد: {studentSubmissions.filter(item => Boolean(item.evaluatorId)).length}
+                    </span>
+                  </div>
+                  {autoEvaluationProgress && <p className="text-xs text-[#F3B49A]">{autoEvaluationProgress}</p>}
+                  {autoEvaluationMessage && (
+                    <p className="text-xs text-white whitespace-pre-wrap" role="status">{autoEvaluationMessage}</p>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {studentSubmissions.map(item => {
+                      const project = projects.find(entry => entry.id === item.projectId);
+                      const aiResult = aiEvaluationResults[item.id] || item;
+                      const hasAiScore = typeof aiResult.aiTotalScore === 'number';
+                      const isSelected = studentSubmission?.id === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSubmissionId(item.id);
+                            setRubricScores(item.rubricScores || item.aiRubricScores || aiResult.aiRubricScores || {});
+                            setTeacherFeedback(item.teacherGeneralFeedback || aiResult.aiFeedback || '');
+                            setGradeSavedToast(false);
+                          }}
+                          className={`rounded-xl border p-3 text-right transition-colors ${isSelected ? 'border-[#E29578] bg-[#06383A]' : 'border-[#39878A] bg-[#06383A]/60 hover:bg-[#06383A]'}`}
+                        >
+                          <span className="block text-xs font-bold text-white">{project?.title || item.projectId}</span>
+                          <span className="mt-1 block text-[11px] text-[#F3B49A]">
+                            {item.evaluatorId ? 'تقييم بشري معتمد' : hasAiScore ? 'تقييم آلي أولي — ينتظر المراجعة' : 'لم يُقيّم بعد'}
+                            {hasAiScore ? ` • ${aiResult.aiTotalScore}/100` : ''}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {studentSubmission && studentSubmissions.length > 1 && (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <label className="text-xs font-bold text-white" htmlFor="teacher-project-select">المشروع المعروض:</label>
+                  <select
+                    id="teacher-project-select"
+                    value={studentSubmission.id}
+                    onChange={event => {
+                      const next = studentSubmissions.find(item => item.id === event.target.value);
+                      setSelectedSubmissionId(event.target.value);
+                      setRubricScores(next?.rubricScores || next?.aiRubricScores || {});
+                      setTeacherFeedback(next?.teacherGeneralFeedback || next?.aiFeedback || '');
+                      setGradeSavedToast(false);
+                    }}
+                    className="min-w-0 flex-1 rounded-xl border border-[#39878A] bg-[#06383A] text-white p-2 text-xs"
+                  >
+                    {studentSubmissions.map(item => (
+                      <option key={item.id} value={item.id}>
+                        {projects.find(project => project.id === item.projectId)?.title || item.projectId}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {studentSubmission ? (
                 <div className="space-y-4">
@@ -1021,11 +1115,62 @@ export const SimplifiedTeacherPortal: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Rubric Evaluation Component */}
+                  {/* AI result is a draft suggestion; a human reviewer must approve the final research score. */}
+                  {typeof (currentAiEvaluation?.aiTotalScore) === 'number' && (
+                    <div className="rounded-2xl border border-[#E29578]/60 bg-[#0A4548] p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-sm font-extrabold text-white">نتيجة التقييم الآلي الأولي</h4>
+                          <p className="text-[11px] text-[#F3B49A]">ليست درجة نهائية ولا تدخل في التحليل البحثي قبل اعتماد المحكم.</p>
+                        </div>
+                        <span className="text-lg font-black text-[#F3B49A]">{currentAiEvaluation.aiTotalScore}/100</span>
+                      </div>
+                      <div className="space-y-2">
+                        {(selectedSubmissionProject?.rubricCriteria || []).map(criterion => {
+                          const score = currentAiEvaluation.aiRubricScores?.[criterion.id];
+                          const detail = currentAiEvaluation.aiCriterionFeedback?.[criterion.id];
+                          return (
+                            <div key={criterion.id} className="rounded-xl bg-[#06383A] border border-[#39878A] p-3">
+                              <div className="flex justify-between gap-2 text-xs">
+                                <span className="font-bold text-white">{criterion.title}</span>
+                                <span className="font-bold text-[#F3B49A]">{score ?? '—'} / 4</span>
+                              </div>
+                              {detail?.reasoning && <p className="text-[11px] text-white mt-1 leading-5">{detail.reasoning}</p>}
+                              {Array.isArray(detail?.evidence) && detail.evidence.length > 0 && (
+                                <ul className="mt-1 list-disc list-inside text-[10px] text-[#D7F1EF]">
+                                  {detail.evidence.map((evidence: string, index: number) => <li key={index}>{evidence}</li>)}
+                                </ul>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {currentAiEvaluation.aiFeedback && <p className="text-xs text-white whitespace-pre-wrap">{currentAiEvaluation.aiFeedback}</p>}
+                      {(currentAiEvaluation.aiEvaluationLimitations || []).map((limitation: string, index: number) => (
+                        <p key={index} className="text-[10px] text-[#F3B49A]">تنبيه منهجي: {limitation}</p>
+                      ))}
+                      {canEditResearch && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRubricScores(currentAiEvaluation.aiRubricScores || {});
+                            setTeacherFeedback(currentAiEvaluation.aiFeedback || '');
+                          }}
+                          className="px-3 py-2 rounded-lg bg-[#E29578] text-[#06383A] text-xs font-bold"
+                        >
+                          تحميل مقترح الذكاء الاصطناعي للمراجعة والتعديل
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Human-reviewed rubric: final grades are explicitly approved by the researcher. */}
                   <RubricViewer
-                    scores={rubricScores}
-                    onScoreChange={(critId, score) => setRubricScores(prev => ({ ...prev, [critId]: score }))}
-                    editable={canEditResearch}
+                    criteria={selectedSubmissionProject?.rubricCriteria || []}
+                    selectedScores={rubricScores}
+                    onScoreSelect={(criterionId, score) => setRubricScores(prev => ({ ...prev, [criterionId]: score }))}
+                    isEditable={canEditResearch}
+                    totalScore={rubricPreviewScore}
                   />
 
                   {/* Teacher Feedback Text */}
