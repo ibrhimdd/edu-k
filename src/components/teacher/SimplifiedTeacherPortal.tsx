@@ -270,7 +270,7 @@ export const SimplifiedTeacherPortal: React.FC = () => {
       selectedStudent.role === 'student_collaborative' && selectedStudent.teamId
         ? s.teamId === selectedStudent.teamId
         : s.studentId === selectedStudent.id
-    ) && ['submitted', 'evaluated', 'revision_requested'].includes(s.status))
+    ) && ['submitted', 'evaluated'].includes(s.status))
     .sort((a, b) => new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime())
     : [];
   const studentSubmission = studentSubmissions.find(item => item.id === selectedSubmissionId) || studentSubmissions[0];
