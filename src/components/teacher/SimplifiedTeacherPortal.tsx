@@ -818,7 +818,7 @@ export const SimplifiedTeacherPortal: React.FC = () => {
                                     student.role === 'student_collaborative' && student.teamId
                                       ? item.teamId === student.teamId
                                       : item.studentId === student.id
-                                  ) && ['submitted', 'evaluated', 'revision_requested'].includes(item.status))
+                                  ) && ['submitted', 'evaluated'].includes(item.status))
                                   .sort((a, b) => new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime());
                                 const latestProject = studentProjects[0];
                                 setSelectedStudent(student);
