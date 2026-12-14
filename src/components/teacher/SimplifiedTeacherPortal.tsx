@@ -287,16 +287,22 @@ export const SimplifiedTeacherPortal: React.FC = () => {
       ))
     : 0;
 
-  const handleAutoEvaluateAll = async () => {
-    if (!canEditResearch || isAutoEvaluating || !studentSubmissions.length) return;
-    const candidates = studentSubmissions.filter(item => !item.evaluatorId && typeof (aiEvaluationResults[item.id]?.aiTotalScore ?? item.aiTotalScore) !== 'number');
+  const handleAutoEvaluateSubmissions = async (targetSubmissions: ProjectSubmission[]) => {
+    if (!canEditResearch || isAutoEvaluating || !targetSubmissions.length) return;
+    const candidates = targetSubmissions.filter(item =>
+      !item.evaluatorId && typeof (aiEvaluationResults[item.id]?.aiTotalScore ?? item.aiTotalScore) !== 'number'
+    );
     if (!candidates.length) {
       setAutoEvaluationMessage('كل المشروعات المسلّمة لديها تقييم آلي بالفعل أو تقييم بشري معتمد.');
       return;
     }
+    if (candidates.length > 10 && !window.confirm(
+      `سيتم إرسال ${candidates.length} مشروعًا للتقييم عبر Gemini. قد يستهلك ذلك من رصيد واجهة Gemini API. هل تريد المتابعة؟`
+    )) return;
 
     setIsAutoEvaluating(true);
     setAutoEvaluationMessage('');
+    setAutoEvaluationProgress(`تمت معالجة 0 من ${candidates.length}`);
     let completed = 0;
     const failures: string[] = [];
     try {
@@ -304,15 +310,14 @@ export const SimplifiedTeacherPortal: React.FC = () => {
       const token = await auth.currentUser?.getIdToken();
       if (!token) throw new Error('انتهت جلسة الدخول. سجّل الدخول مرة أخرى.');
 
-      for (const item of candidates) {
+      const evaluateOne = async (item: ProjectSubmission) => {
         const project = projects.find(entry => entry.id === item.projectId);
         if (!project) {
           failures.push(`المشروع ${item.projectId}: بيانات المشروع غير موجودة.`);
           completed += 1;
           setAutoEvaluationProgress(`تمت معالجة ${completed} من ${candidates.length}`);
-          continue;
+          return;
         }
-
         try {
           const response = await fetch('/api/ai/evaluate-project', {
             method: 'POST',
@@ -341,13 +346,19 @@ export const SimplifiedTeacherPortal: React.FC = () => {
           setAiEvaluationResults(prev => ({ ...prev, [item.id]: result.evaluation }));
         } catch (error: any) {
           failures.push(`${project.title}: ${error?.message || 'تعذر التقييم'}`);
+        } finally {
+          completed += 1;
+          setAutoEvaluationProgress(`تمت معالجة ${completed} من ${candidates.length}`);
         }
-        completed += 1;
-        setAutoEvaluationProgress(`تمت معالجة ${completed} من ${candidates.length}`);
+      };
+
+      // Two requests at a time keeps the batch responsive without flooding the model API.
+      for (let index = 0; index < candidates.length; index += 2) {
+        await Promise.all(candidates.slice(index, index + 2).map(evaluateOne));
       }
 
       setAutoEvaluationMessage(failures.length
-        ? `اكتمل تقييم بعض المشروعات، وتعذر تقييم ${failures.length}: ${failures.join(' | ')}`
+        ? `اكتمل تقييم ${completed - failures.length} مشروع، وتعذر تقييم ${failures.length}: ${failures.slice(0, 8).join(' | ')}${failures.length > 8 ? ' | وأخطاء أخرى' : ''}`
         : `اكتمل التقييم الآلي الأولي بنجاح لعدد ${completed} مشروع.`);
     } catch (error: any) {
       setAutoEvaluationMessage(error?.message || 'تعذر بدء التقييم التلقائي.');
@@ -356,6 +367,19 @@ export const SimplifiedTeacherPortal: React.FC = () => {
       setAutoEvaluationProgress('');
     }
   };
+
+  const handleAutoEvaluateAll = () => handleAutoEvaluateSubmissions(studentSubmissions);
+
+  const handleAutoEvaluateCohort = () => {
+    const cohortSubmissions = submissions.filter(item => ['submitted', 'evaluated'].includes(item.status));
+    return handleAutoEvaluateSubmissions(cohortSubmissions);
+  };
+
+  const pendingAiEvaluationCount = submissions.filter(item =>
+    ['submitted', 'evaluated'].includes(item.status)
+      && !item.evaluatorId
+      && typeof (aiEvaluationResults[item.id]?.aiTotalScore ?? item.aiTotalScore) !== 'number'
+  ).length;
 
   const handleSaveGrade = async (submissionId: string) => {
     const criteria = selectedSubmissionProject?.rubricCriteria || [];
@@ -423,6 +447,33 @@ export const SimplifiedTeacherPortal: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {canEditResearch && (
+        <section className="bg-[#06383A] rounded-2xl border border-[#39878A] shadow-md p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 text-white">
+          <div>
+            <h2 className="font-extrabold text-white flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-[#F3B49A]" />
+              التقييم الآلي لجميع المشروعات المسلّمة
+            </h2>
+            <p className="text-xs text-[#D7F1EF] mt-1">
+              يعالج المشروعات غير المقيمة لدى جميع الطلاب، ويترك الدرجات البشرية المعتمدة دون تغيير.
+            </p>
+            <p className="text-[11px] text-[#F3B49A] mt-2">
+              مشروعات تنتظر التقييم الآلي: {pendingAiEvaluationCount}
+            </p>
+            {autoEvaluationProgress && <p className="text-xs text-white mt-1">{autoEvaluationProgress}</p>}
+            {autoEvaluationMessage && <p className="text-xs text-white mt-1 whitespace-pre-wrap" role="status">{autoEvaluationMessage}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleAutoEvaluateCohort()}
+            disabled={isAutoEvaluating || pendingAiEvaluationCount === 0}
+            className="shrink-0 px-5 py-3 rounded-xl bg-[#E29578] hover:bg-[#F3B49A] text-[#06383A] font-extrabold text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isAutoEvaluating ? 'جارٍ تقييم المشروعات...' : 'ابدأ تقييم كل المشروعات'}
+          </button>
+        </section>
+      )}
 
       {canEditResearch && (
         <section className="bg-white rounded-2xl border border-[#83C5BE] shadow-md p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
