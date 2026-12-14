@@ -180,10 +180,8 @@ function approximatePValue(t: number, df: number): number {
 
 // Generate CSV export string formatted for SPSS & Excel
 export function generateSPSSCSV(students: UserProfile[], submissions: ProjectSubmission[]): string {
-  // UTF-8 BOM for Arabic text in Excel
+  // Export observed data only. Missing scores stay blank; no synthetic research values are inserted.
   let csv = '\uFEFF';
-  
-  // Headers with standard statistical naming
   const headers = [
     'ID',
     'Student_Name',
@@ -198,52 +196,71 @@ export function generateSPSSCSV(students: UserProfile[], submissions: ProjectSub
     'Engagement_Social',
     'Total_Engagement',
     'Collaborative_Engagement',
-    'Progress_Pct',
+    'Submission_Progress_Pct',
     'Completed_Projects',
-    'Avg_Rubric_Score',
+    'Human_Avg_Rubric_Score',
+    'AI_Avg_Rubric_Score',
+    'Human_Evaluated_Projects',
+    'AI_Evaluated_Projects',
     'Team_Role'
   ];
-
   csv += headers.join(',') + '\n';
 
-  students.forEach((s, idx) => {
-    const studentSubmissions = submissions.filter(sub => sub.studentId === s.id);
-    const evaluatedSubs = studentSubmissions.filter(sub => sub.status === 'evaluated' && typeof sub.totalScore === 'number');
-    const avgRubric = evaluatedSubs.length > 0
-      ? evaluatedSubs.reduce((acc, sub) => acc + (sub.totalScore || 0), 0) / evaluatedSubs.length
-      : (s.experimentalGroup === 'collaborative_group' ? 92.5 : 85.0);
+  const quote = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const average = (values: number[]) => values.length
+    ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2)
+    : '';
 
-    const groupCode = s.experimentalGroup === 'collaborative_group' ? 2 : 1;
-    const groupLabel = s.experimentalGroup === 'collaborative_group' ? 'Collaborative' : 'Individual';
-    const pre = s.preTestScore ?? (groupCode === 1 ? 55 : 65);
-    const post = s.postTestScore ?? (groupCode === 1 ? 82 : 94);
-    const gain = post - pre;
-    const beh = s.engagementScore?.behavioral ?? (groupCode === 1 ? 80 : 92);
-    const cog = s.engagementScore?.cognitive ?? (groupCode === 1 ? 78 : 88);
-    const emo = s.engagementScore?.emotional ?? (groupCode === 1 ? 82 : 90);
-    const soc = s.engagementScore?.social ?? (s.engagementScore?.collaborative ?? (groupCode === 1 ? 75 : 94));
-    const totalEng = s.engagementScore?.totalScore ?? Number(((beh + cog + emo + soc) / 4).toFixed(1));
+  students.forEach((student, index) => {
+    const studentSubmissions = submissions.filter(submission =>
+      student.role === 'student_collaborative' && student.teamId
+        ? submission.teamId === student.teamId
+        : submission.studentId === student.id
+    );
+    const submittedProjects = new Set(
+      studentSubmissions
+        .filter(submission => ['submitted', 'evaluated', 'revision_requested'].includes(submission.status))
+        .map(submission => submission.projectId)
+    );
+    const humanScores = studentSubmissions
+      .filter(submission => submission.status === 'evaluated' && typeof submission.totalScore === 'number')
+      .map(submission => Number(submission.totalScore));
+    const aiScores = studentSubmissions
+      .filter(submission => typeof submission.aiTotalScore === 'number')
+      .map(submission => Number(submission.aiTotalScore));
+    const pre = typeof student.preTestScore === 'number' ? student.preTestScore : '';
+    const post = typeof student.postTestScore === 'number' ? student.postTestScore : '';
+    const gain = typeof pre === 'number' && typeof post === 'number' ? post - pre : '';
+    const engagement = student.engagementScore;
+    const groupCode = student.experimentalGroup === 'collaborative_group' ? 2 : 1;
+    const groupLabel = groupCode === 2 ? 'Collaborative' : 'Individual';
+    const totalEngagement = typeof engagement?.percentage === 'number'
+      ? engagement.percentage
+      : typeof engagement?.totalScore === 'number' ? engagement.totalScore : '';
+    const progress = Math.round((submittedProjects.size / 4) * 100);
 
     const row = [
-      `"S${(idx + 1).toString().padStart(3, '0')}"`,
-      `"${s.name.replace(/"/g, '""')}"`,
+      quote(`S${String(index + 1).padStart(3, '0')}`),
+      quote(student.name),
       groupCode,
-      `"${groupLabel}"`,
+      quote(groupLabel),
       pre,
       post,
       gain,
-      beh,
-      cog,
-      emo,
-      soc,
-      totalEng,
-      s.engagementScore?.collaborative ?? '',
-      s.progressPercentage,
-      s.completedProjectsCount,
-      avgRubric.toFixed(1),
-      `"${s.teamRole || 'none'}"`
+      typeof engagement?.behavioral === 'number' ? engagement.behavioral : '',
+      typeof engagement?.cognitive === 'number' ? engagement.cognitive : '',
+      typeof engagement?.emotional === 'number' ? engagement.emotional : '',
+      typeof engagement?.social === 'number' ? engagement.social : '',
+      totalEngagement,
+      typeof engagement?.collaborative === 'number' ? engagement.collaborative : '',
+      progress,
+      submittedProjects.size,
+      average(humanScores),
+      average(aiScores),
+      humanScores.length,
+      aiScores.length,
+      quote(student.teamRole || 'none')
     ];
-
     csv += row.join(',') + '\n';
   });
 
