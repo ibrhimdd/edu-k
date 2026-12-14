@@ -14,9 +14,6 @@ interface StatisticalReportViewProps {
   submissions: ProjectSubmission[];
 }
 
-const formatValue = (value: number, suffix = '') =>
-  Number.isFinite(value) ? `${value.toFixed(2)}${suffix}` : '—';
-
 const formatStats = (values: number[]) => calculateDescriptiveStats(values);
 
 export const StatisticalReportView: React.FC<StatisticalReportViewProps> = ({
