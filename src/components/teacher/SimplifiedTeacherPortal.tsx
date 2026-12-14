@@ -305,6 +305,7 @@ export const SimplifiedTeacherPortal: React.FC = () => {
     setAutoEvaluationProgress(`تمت معالجة 0 من ${candidates.length}`);
     let completed = 0;
     const failures: string[] = [];
+    let fatalError: string | null = null;
     try {
       const { auth } = requireFirebase();
       const token = await auth.currentUser?.getIdToken();
@@ -341,7 +342,9 @@ export const SimplifiedTeacherPortal: React.FC = () => {
           });
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result.success) {
-            throw new Error(result.error || `HTTP ${response.status}`);
+            const message = result.error || `HTTP ${response.status}`;
+            if ([401, 403, 503].includes(response.status)) fatalError = message;
+            throw new Error(message);
           }
           setAiEvaluationResults(prev => ({ ...prev, [item.id]: result.evaluation }));
         } catch (error: any) {
@@ -355,6 +358,7 @@ export const SimplifiedTeacherPortal: React.FC = () => {
       // Two requests at a time keeps the batch responsive without flooding the model API.
       for (let index = 0; index < candidates.length; index += 2) {
         await Promise.all(candidates.slice(index, index + 2).map(evaluateOne));
+        if (fatalError) throw new Error(fatalError);
       }
 
       setAutoEvaluationMessage(failures.length
