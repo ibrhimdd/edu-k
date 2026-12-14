@@ -53,7 +53,6 @@ export const StatisticalReportView: React.FC<StatisticalReportViewProps> = ({
   };
   const individualHumanSkills = individualStudents.map(getHumanSkillScore).filter((score): score is number => typeof score === 'number');
   const collaborativeHumanSkills = collaborativeStudents.map(getHumanSkillScore).filter((score): score is number => typeof score === 'number');
-  const allAiScores = submissions.filter(submission => typeof submission.aiTotalScore === 'number').map(submission => Number(submission.aiTotalScore));
 
   const getEngagementScore = (student: UserProfile): number | undefined => {
     const engagement = student.engagementScore;
