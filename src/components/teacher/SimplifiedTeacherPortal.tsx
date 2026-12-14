@@ -277,6 +277,9 @@ export const SimplifiedTeacherPortal: React.FC = () => {
   const selectedSubmissionProject = studentSubmission
     ? projects.find(project => project.id === studentSubmission.projectId)
     : undefined;
+  const currentAiEvaluation = studentSubmission
+    ? (aiEvaluationResults[studentSubmission.id] || studentSubmission)
+    : undefined;
   const rubricPreviewScore = selectedSubmissionProject?.rubricCriteria?.length
     ? Math.round(selectedSubmissionProject.rubricCriteria.reduce(
         (sum, criterion) => sum + ((Number(rubricScores[criterion.id]) || 0) / 4) * criterion.weight,
@@ -810,9 +813,20 @@ export const SimplifiedTeacherPortal: React.FC = () => {
                           <div className="inline-flex items-center justify-center gap-2">
                             <button
                               onClick={() => {
+                                const studentProjects = submissions
+                                  .filter(item => (
+                                    student.role === 'student_collaborative' && student.teamId
+                                      ? item.teamId === student.teamId
+                                      : item.studentId === student.id
+                                  ) && ['submitted', 'evaluated', 'revision_requested'].includes(item.status))
+                                  .sort((a, b) => new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime());
+                                const latestProject = studentProjects[0];
                                 setSelectedStudent(student);
-                                setRubricScores(studentSubmission?.rubricScores || {});
-                                setTeacherFeedback(studentSubmission?.teacherGeneralFeedback || '');
+                                setSelectedSubmissionId(latestProject?.id || '');
+                                setRubricScores(latestProject?.rubricScores || latestProject?.aiRubricScores || {});
+                                setTeacherFeedback(latestProject?.teacherGeneralFeedback || latestProject?.aiFeedback || '');
+                                setAutoEvaluationMessage('');
+                                setAutoEvaluationProgress('');
                               }}
                               className="px-3.5 py-1.5 rounded-xl bg-[#006D77] hover:bg-[#004D54] text-white font-bold text-xs transition-colors border border-[#E29578]/50 cursor-pointer"
                             >
