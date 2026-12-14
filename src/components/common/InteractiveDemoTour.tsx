@@ -145,8 +145,8 @@ export const InteractiveDemoTour: React.FC<InteractiveDemoTourProps> = ({
               <span className="text-[11px] text-[#006D77]/80">رصد درجة نمو المهارات البرمجية وحساب حجم الأثر (Effect Size).</span>
             </div>
             <div className="p-2.5 rounded-xl bg-[#EDF6F9] border border-[#83C5BE] text-[#004D54]">
-              <span className="font-bold text-[#006D77] block">📈 مقياس الانخراط (3 أبعاد):</span>
-              <span className="text-[11px] text-[#006D77]/80">قياس الانخراط السلوكي، المعرفي، والوجداني عبر مقياس ليكرت الخماسي.</span>
+              <span className="font-bold text-[#006D77] block">📈 مقياس الانخراط (4 أبعاد):</span>
+              <span className="text-[11px] text-[#006D77]/80">قياس الانخراط المعرفي، والسلوكي، والعاطفي/الوجداني، والاجتماعي/التشاركي عبر مقياس ليكرت الخماسي (56 عبارة).</span>
             </div>
             <div className="p-2.5 rounded-xl bg-[#EDF6F9] text-[#004D54] border border-[#E29578]/50">
               <span className="font-bold text-[#004D54] block">📊 تصدير البيانات بصيغة SPSS / Excel:</span>
