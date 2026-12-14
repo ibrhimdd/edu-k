@@ -289,7 +289,7 @@ export const SimplifiedTeacherPortal: React.FC = () => {
 
   const handleAutoEvaluateAll = async () => {
     if (!canEditResearch || isAutoEvaluating || !studentSubmissions.length) return;
-    const candidates = studentSubmissions.filter(item => !item.evaluatorId && typeof item.aiTotalScore !== 'number');
+    const candidates = studentSubmissions.filter(item => !item.evaluatorId && typeof (aiEvaluationResults[item.id]?.aiTotalScore ?? item.aiTotalScore) !== 'number');
     if (!candidates.length) {
       setAutoEvaluationMessage('كل المشروعات المسلّمة لديها تقييم آلي بالفعل أو تقييم بشري معتمد.');
       return;
@@ -1002,7 +1002,7 @@ export const SimplifiedTeacherPortal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void handleAutoEvaluateAll()}
-                      disabled={isAutoEvaluating || studentSubmissions.every(item => typeof item.aiTotalScore === 'number' || Boolean(item.evaluatorId))}
+                      disabled={isAutoEvaluating || studentSubmissions.every(item => typeof (aiEvaluationResults[item.id]?.aiTotalScore ?? item.aiTotalScore) === 'number' || Boolean(item.evaluatorId))}
                       className="shrink-0 px-4 py-2.5 rounded-xl bg-[#E29578] hover:bg-[#F3B49A] text-[#06383A] font-extrabold text-xs disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <span className="inline-flex items-center gap-2">
