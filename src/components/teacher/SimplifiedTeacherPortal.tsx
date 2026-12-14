@@ -40,6 +40,7 @@ import {
 import confetti from 'canvas-confetti';
 import { UserProfile, ExperimentalGroup, TeamMemberRole, ProjectSubmission } from '../../types/schema';
 import { isPlatformAdmin, canEditAcademicContent } from '../../lib/permissions';
+import { requireFirebase } from '../../lib/firebase';
 
 export const SimplifiedTeacherPortal: React.FC = () => {
   const { 
@@ -98,6 +99,11 @@ export const SimplifiedTeacherPortal: React.FC = () => {
   const [rubricScores, setRubricScores] = useState<Record<string, number>>({});
   const [teacherFeedback, setTeacherFeedback] = useState('');
   const [gradeSavedToast, setGradeSavedToast] = useState(false);
+  const [selectedSubmissionId, setSelectedSubmissionId] = useState('');
+  const [isAutoEvaluating, setIsAutoEvaluating] = useState(false);
+  const [autoEvaluationProgress, setAutoEvaluationProgress] = useState('');
+  const [autoEvaluationMessage, setAutoEvaluationMessage] = useState('');
+  const [aiEvaluationResults, setAiEvaluationResults] = useState<Record<string, any>>({});
 
   // Filter student list (exclude teachers)
   const students = (allUsers || []).filter(u => u.role === 'student_individual' || u.role === 'student_collaborative');
@@ -258,30 +264,117 @@ export const SimplifiedTeacherPortal: React.FC = () => {
     }
   };
 
-  // Student submission (if exists)
-  const studentSubmission = selectedStudent ? (
-    submissions
-      .filter(s => (
-        selectedStudent.role === 'student_collaborative' && selectedStudent.teamId
-          ? s.teamId === selectedStudent.teamId
-          : s.studentId === selectedStudent.id
-      ) && (s.status === 'submitted' || s.status === 'evaluated'))
-      .sort((a, b) => new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime())[0]
-  ) : undefined;
+  // Keep every submitted project available for assessment; delivery count is not a skill score.
+  const studentSubmissions = selectedStudent ? submissions
+    .filter(s => (
+      selectedStudent.role === 'student_collaborative' && selectedStudent.teamId
+        ? s.teamId === selectedStudent.teamId
+        : s.studentId === selectedStudent.id
+    ) && ['submitted', 'evaluated', 'revision_requested'].includes(s.status))
+    .sort((a, b) => new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime())
+    : [];
+  const studentSubmission = studentSubmissions.find(item => item.id === selectedSubmissionId) || studentSubmissions[0];
+  const selectedSubmissionProject = studentSubmission
+    ? projects.find(project => project.id === studentSubmission.projectId)
+    : undefined;
+  const rubricPreviewScore = selectedSubmissionProject?.rubricCriteria?.length
+    ? Math.round(selectedSubmissionProject.rubricCriteria.reduce(
+        (sum, criterion) => sum + ((Number(rubricScores[criterion.id]) || 0) / 4) * criterion.weight,
+        0
+      ))
+    : 0;
 
-  const handleSaveGrade = (submissionId: string) => {
-    const scoresArray = Object.values(rubricScores) as number[];
-    const sumPoints = scoresArray.reduce((a: number, b: number) => a + (Number(b) || 0), 0);
-    const maxPossiblePoints = 7 * 4; // 28
-    const calculatedTotalScore = Math.round((sumPoints / maxPossiblePoints) * 100);
+  const handleAutoEvaluateAll = async () => {
+    if (!canEditResearch || isAutoEvaluating || !studentSubmissions.length) return;
+    const candidates = studentSubmissions.filter(item => !item.evaluatorId && typeof item.aiTotalScore !== 'number');
+    if (!candidates.length) {
+      setAutoEvaluationMessage('كل المشروعات المسلّمة لديها تقييم آلي بالفعل أو تقييم بشري معتمد.');
+      return;
+    }
 
-    gradeSubmission(submissionId, rubricScores, calculatedTotalScore, teacherFeedback);
-    setGradeSavedToast(true);
-    setTimeout(() => setGradeSavedToast(false), 3000);
+    setIsAutoEvaluating(true);
+    setAutoEvaluationMessage('');
+    let completed = 0;
+    const failures: string[] = [];
+    try {
+      const { auth } = requireFirebase();
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) throw new Error('انتهت جلسة الدخول. سجّل الدخول مرة أخرى.');
+
+      for (const item of candidates) {
+        const project = projects.find(entry => entry.id === item.projectId);
+        if (!project) {
+          failures.push(`المشروع ${item.projectId}: بيانات المشروع غير موجودة.`);
+          completed += 1;
+          setAutoEvaluationProgress(`تمت معالجة ${completed} من ${candidates.length}`);
+          continue;
+        }
+
+        try {
+          const response = await fetch('/api/ai/evaluate-project', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              submissionId: item.id,
+              project: {
+                id: project.id,
+                title: project.title,
+                problemStatement: project.problemStatement,
+                objectives: project.objectives,
+                targetSkills: project.targetSkills,
+                requirements: project.requirements,
+                testCases: project.testCases,
+                rubricCriteria: project.rubricCriteria
+              }
+            })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.success) {
+            throw new Error(result.error || `HTTP ${response.status}`);
+          }
+          setAiEvaluationResults(prev => ({ ...prev, [item.id]: result.evaluation }));
+        } catch (error: any) {
+          failures.push(`${project.title}: ${error?.message || 'تعذر التقييم'}`);
+        }
+        completed += 1;
+        setAutoEvaluationProgress(`تمت معالجة ${completed} من ${candidates.length}`);
+      }
+
+      setAutoEvaluationMessage(failures.length
+        ? `اكتمل تقييم بعض المشروعات، وتعذر تقييم ${failures.length}: ${failures.join(' | ')}`
+        : `اكتمل التقييم الآلي الأولي بنجاح لعدد ${completed} مشروع.`);
+    } catch (error: any) {
+      setAutoEvaluationMessage(error?.message || 'تعذر بدء التقييم التلقائي.');
+    } finally {
+      setIsAutoEvaluating(false);
+      setAutoEvaluationProgress('');
+    }
+  };
+
+  const handleSaveGrade = async (submissionId: string) => {
+    const criteria = selectedSubmissionProject?.rubricCriteria || [];
+    if (!criteria.length || criteria.some(criterion => !rubricScores[criterion.id])) {
+      window.alert('يرجى مراجعة وتحديد درجة لكل معيار قبل اعتماد التقييم.');
+      return;
+    }
+    const calculatedTotalScore = Math.round(criteria.reduce(
+      (sum, criterion) => sum + ((Number(rubricScores[criterion.id]) || 0) / 4) * criterion.weight,
+      0
+    ));
 
     try {
-      confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
-    } catch (_) {}
+      await gradeSubmission(submissionId, rubricScores, calculatedTotalScore, teacherFeedback);
+      setGradeSavedToast(true);
+      setTimeout(() => setGradeSavedToast(false), 3000);
+      try {
+        confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+      } catch (_) {}
+    } catch (error: any) {
+      window.alert(error?.message || 'تعذر حفظ التقييم المعتمد.');
+    }
   };
 
   return (
