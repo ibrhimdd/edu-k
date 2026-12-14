@@ -82,7 +82,7 @@ export default async function handler(req: any, res: any) {
     const criteria = Array.isArray(project.rubricCriteria) ? project.rubricCriteria : [];
     const weightTotal = criteria.reduce((sum: number, item: any) => sum + Number(item?.weight || 0), 0);
     if (!criteria.length || criteria.length > 12 || Math.abs(weightTotal - 100) > 0.01
-      || criteria.some((item: any) => !item?.id || !item?.title || Number(item.weight) <= 0)) {
+      || criteria.some((item: any) => !item?.id || !item?.title || !Number.isFinite(Number(item.weight)) || Number(item.weight) <= 0)) {
       return res.status(400).json({ success: false, error: 'معايير الروبرك غير مكتملة أو أن مجموع أوزانها لا يساوي 100%.' });
     }
 
