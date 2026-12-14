@@ -98,18 +98,29 @@ service cloud.firestore {
 
       // The original author or any verified member of the same team may save
       // collaborative draft fields, but cannot change ownership or evaluation data.
-      allow update: if isPlatformAdmin() || (signedIn()
-        && request.resource.data.studentId == resource.data.studentId
-        && request.resource.data.projectId == resource.data.projectId
-        && (
-          resource.data.studentId == request.auth.uid
-          || (resource.data.teamId is string
-            && request.resource.data.teamId == resource.data.teamId
-            && isTeamMember(resource.data.teamId))
-        )
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['code', 'problemAnalysisText', 'solutionDesignText', 'testReportText', 'status', 'submittedAt'])
-        && request.resource.data.status in ['in_progress', 'submitted']);
+      allow update: if isPlatformAdmin()
+        || (signedIn()
+          && request.resource.data.studentId == resource.data.studentId
+          && request.resource.data.projectId == resource.data.projectId
+          && (
+            resource.data.studentId == request.auth.uid
+            || (resource.data.teamId is string
+              && request.resource.data.teamId == resource.data.teamId
+              && isTeamMember(resource.data.teamId))
+          )
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['code', 'problemAnalysisText', 'solutionDesignText', 'testReportText', 'status', 'submittedAt'])
+          && request.resource.data.status in ['in_progress', 'submitted'])
+        // Researchers can approve a grade, but cannot alter student ownership or submission content.
+        || (canEditAcademicContent()
+          && request.resource.data.studentId == resource.data.studentId
+          && request.resource.data.projectId == resource.data.projectId
+          && request.resource.data.evaluatorId == request.auth.uid
+          && request.resource.data.status == 'evaluated'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'evaluatedAt', 'evaluatorId', 'rubricScores', 'totalScore',
+            'maxScore', 'teacherGeneralFeedback', 'codeLineComments', 'aiEvaluationStatus'
+          ]));
 
       allow delete: if isPlatformAdmin();
     }
