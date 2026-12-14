@@ -95,12 +95,12 @@ interface AppContextType {
   saveSubmissionDraft: (projectId: string, code: string, analysis?: string, design?: string, testReport?: string) => Promise<void>;
   submitProjectForReview: (projectId: string, code: string, analysis?: string, design?: string, testReport?: string) => Promise<void>;
   gradeSubmission: (
-    submissionId: string, 
-    rubricScores: Record<string, number>, 
-    totalScore: number, 
+    submissionId: string,
+    rubricScores: Record<string, number>,
+    totalScore: number,
     teacherFeedback: string,
     lineComments?: { lineNumber: number; comment: string; authorName: string; createdAt: string }[]
-  ) => void;
+  ) => Promise<void>;
   
   // Collaborative Actions
   sendMessage: (content: string, attachments?: { name: string; type: string; url: string; size: string }[]) => void;
@@ -804,16 +804,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return u;
     }));
   };
-  const gradeSubmission = (
+  const gradeSubmission = async (
     submissionId: string,
     rubricScores: Record<string, number>,
     totalScore: number,
     teacherFeedback: string,
     lineComments: { lineNumber: number; comment: string; authorName: string; createdAt: string }[] = []
-  ) => {
-    if (!canEditAcademicContent(currentUser?.role)) return;
+  ): Promise<void> => {
+    if (!canEditAcademicContent(currentUser?.role)) {
+      throw new Error('ليست لديك صلاحية اعتماد تقييم المشروع.');
+    }
     const existing = submissions.find(item => item.id === submissionId);
-    if (!existing) return;
+    if (!existing) throw new Error('لم يتم العثور على المشروع المطلوب تقييمه.');
     const updated: ProjectSubmission = {
       ...existing,
       status: 'evaluated',
@@ -823,11 +825,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       totalScore,
       maxScore: 100,
       teacherGeneralFeedback: teacherFeedback,
-      codeLineComments: lineComments
+      codeLineComments: lineComments,
+      aiEvaluationStatus: existing.aiEvaluationStatus ? 'approved' : existing.aiEvaluationStatus
     };
+    // Persist first; do not show a successful grade until Firestore confirms it.
+    await persistSubmissionRecord(updated);
     setSubmissions(prev => prev.map(item => item.id === submissionId ? updated : item));
-    // Firestore rules currently reserve submission grading writes for platform admins.
-    if (isPlatformAdmin(currentUser?.role)) void persistSubmissionRecord(updated);
   };
 
   const sendMessage = (content: string, attachments?: { name: string; type: string; url: string; size: string }[]) => {
