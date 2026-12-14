@@ -6,6 +6,8 @@ import { GoogleGenAI } from '@google/genai';
 const DATABASE_ID = 'ai-studio-4723f5ad-ff23-4f04-8eb3-f9b012a46710';
 const ALLOWED_ROLES = ['platform_admin', 'researcher'];
 
+export const config = { maxDuration: 60 };
+
 function getAdminApp() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is not configured.');
