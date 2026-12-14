@@ -306,6 +306,39 @@ export const EngagementScaleView: React.FC<EngagementScaleViewProps> = ({
         </div>
       </div>
 
+      {/* Integrated engagement + collaborative dimension overview */}
+      <div className="rounded-2xl border border-[#83C5BE] bg-[#EDF6F9] p-4 sm:p-5 space-y-3" dir="rtl">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm sm:text-base font-black text-[#004D54]">المقياس الموحد للانخراط في تعلم البرمجة</h2>
+            <p className="text-xs text-[#47666A] mt-1">أداة واحدة بأربعة أبعاد مترابطة، تشمل الانخراط الاجتماعي والتشاركي ضمن الدرجة الكلية.</p>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-[#006D77] text-white text-xs font-bold">56 عبارة · ليكرت خماسي</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="rounded-xl bg-white border border-[#83C5BE] p-3">
+            <p className="text-xs font-extrabold text-[#004D54]">1. المعرفي</p>
+            <p className="text-[11px] text-[#64748B] mt-1">العبارات 1–14</p>
+          </div>
+          <div className="rounded-xl bg-white border border-[#83C5BE] p-3">
+            <p className="text-xs font-extrabold text-[#004D54]">2. السلوكي</p>
+            <p className="text-[11px] text-[#64748B] mt-1">العبارات 15–28</p>
+          </div>
+          <div className="rounded-xl bg-white border border-[#83C5BE] p-3">
+            <p className="text-xs font-extrabold text-[#004D54]">3. العاطفي والوجداني</p>
+            <p className="text-[11px] text-[#64748B] mt-1">العبارات 29–42</p>
+          </div>
+          <div className="rounded-xl bg-white border-2 border-[#E29578] p-3">
+            <p className="text-xs font-extrabold text-[#91472F]">4. الاجتماعي والتشاركي</p>
+            <p className="text-[11px] text-[#64748B] mt-1">العبارات 43–56</p>
+            <p className="text-[10px] text-[#91472F] font-bold mt-1">يشمل التعاون وتبادل الأدوار والتغذية الراجعة</p>
+          </div>
+        </div>
+        <p className="text-[11px] leading-relaxed text-[#47666A]">
+          تُحسب درجات الأبعاد الأربعة داخل المقياس نفسه، ويُستخرج منها مجموع ودرجة كلية واحدة؛ ولا يُضاف مقياس مستقل أو تُكرر العبارات التشاركية.
+        </p>
+      </div>
+
       {/* Official Instructions Card */}
       <div className="bg-white p-6 rounded-3xl border border-[#83C5BE] text-[#006D77] shadow-xs space-y-3">
         <div className="flex items-center justify-between border-b border-[#83C5BE] pb-3">
